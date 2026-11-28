@@ -9,6 +9,9 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 // Cross-origin isolation lets the CPU (WASM) models use SharedArrayBuffer, which
 // is what allows onnxruntime to spread each token over several threads.
 export const ISOLATION_HEADERS = {
+  // Note: static hosts (GitHub Pages) can't send these, so CPU models there run
+  // single-threaded; the app still works, just slower.
+
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "credentialless",
 };
@@ -20,7 +23,14 @@ const staticBuild = process.env["STATIC_BUILD"] === "1";
 // PAGES_BASE sets the deploy base path for static builds — GitHub Pages project
 // sites serve under /<repo>/ (e.g. PAGES_BASE=/burpoai/), custom domains use "/".
 const staticConfig = staticBuild
-  ? { nitro: false as const, vite: { base: process.env["PAGES_BASE"] || "/" } }
+  ? {
+      nitro: false as const,
+      vite: {
+        base: process.env["PAGES_BASE"] || "/",
+        // No server on a static host, so the hosted model is hidden from the picker.
+        define: { __STATIC_HOST__: JSON.stringify(true) },
+      },
+    }
   : {};
 
 export default defineConfig({

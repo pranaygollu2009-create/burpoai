@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { dbThreads, usingLocalDb } from "@/lib/db";
-import { MODELS } from "@/lib/models";
+import { MODELS, PICKER_MODELS, STATIC_HOST } from "@/lib/models";
 import {
   Conversation,
   ConversationContent,
@@ -282,7 +282,7 @@ export function ChatWindow({
     if ((!t && !files.length) || busy) return;
     setInput("");
     stopSpeaking();
-    if (modelRef.current.startsWith("cloud/") && usingLocalDb()) {
+    if (modelRef.current.startsWith("cloud/") && (usingLocalDb() || STATIC_HOST)) {
       toast.error("Burpo Instant needs a cloud account. Pick a local model to chat in this browser.");
       return;
     }
@@ -527,7 +527,7 @@ export function ChatWindow({
                   <PromptInputSelectValue>{MODELS.find((m) => m.id === model)?.name ?? "Model"}</PromptInputSelectValue>
                 </PromptInputSelectTrigger>
                 <PromptInputSelectContent>
-                  {MODELS.map((m) => (
+                  {PICKER_MODELS.map((m) => (
                     <PromptInputSelectItem key={m.id} value={m.id}>
                       <span className="font-medium">{m.name}</span>
                       <span className="ml-2 text-xs text-muted-foreground">{m.blurb}</span>

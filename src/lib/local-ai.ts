@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { dbMessages, usingLocalDb } from "@/lib/db";
 import { localAuth } from "@/lib/local-auth";
 import { fetchWithRetry, readOpenAiStream } from "@/lib/free-chat-client";
-import { buildFor } from "@/lib/models";
+import { STATIC_HOST, buildFor } from "@/lib/models";
 import { loadCpu, streamCpu } from "@/lib/cpu-ai";
 import { markModelSaved } from "@/lib/model-store";
 
@@ -355,6 +355,8 @@ async function cloudChat(
   signal?: AbortSignal,
   onNotice?: (message: string | null) => void,
 ) {
+  if (STATIC_HOST)
+    throw new Error("Burpo Instant needs a server, so it isn't available here. Pick a local model instead.");
   if (usingLocalDb())
     throw new Error("Burpo Instant needs a cloud account. Pick a local model to chat in this browser.");
   const { data } = await supabase.auth.getSession();

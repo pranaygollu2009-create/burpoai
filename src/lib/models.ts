@@ -58,6 +58,11 @@ export const MODELS: ModelOption[] = [
   },
 ];
 
+// Set by vite.config.ts for the static (GitHub Pages) build, where there is no
+// server to relay the hosted model. Undefined everywhere else.
+declare const __STATIC_HOST__: boolean;
+export const STATIC_HOST = typeof __STATIC_HOST__ !== "undefined" && __STATIC_HOST__;
+
 export const DEFAULT_MODEL = "cloud/openai";
 
 // Without Supabase there is no cloud relay, so a new local account must start on a
@@ -66,8 +71,11 @@ export const LOCAL_DEFAULT_MODEL =
   MODELS.find((m) => !m.cloud)?.id ?? "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 
 export function defaultModelFor(localMode: boolean): string {
-  return localMode ? LOCAL_DEFAULT_MODEL : DEFAULT_MODEL;
+  return localMode || STATIC_HOST ? LOCAL_DEFAULT_MODEL : DEFAULT_MODEL;
 }
+
+/** What the picker offers here: no hosted model where there is no server for it. */
+export const PICKER_MODELS = STATIC_HOST ? MODELS.filter((m) => !m.cloud) : MODELS;
 
 export function findModel(id: string | null | undefined): ModelOption | undefined {
   return MODELS.find((m) => m.id === id);
