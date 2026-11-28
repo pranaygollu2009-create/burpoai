@@ -1,0 +1,2 @@
+CREATE POLICY "own artifacts read" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'artifacts' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "own artifacts insert" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'artifacts' AND (storage.foldername(name))[1] = auth.uid()::text);
