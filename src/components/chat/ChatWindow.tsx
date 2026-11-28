@@ -539,7 +539,12 @@ export function ChatWindow({
             <PromptInputSubmit status={status} onStop={stop} disabled={false} className="shrink-0 rounded-none" />
           </PromptInputFooter>
         </PromptInput>
-        <p className="mt-2 text-center text-xs text-muted-foreground">Burpo Instant needs no download. Other models run on your device after a one-time download. Burpo can make mistakes.</p>
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          {STATIC_HOST
+            ? "Models run on your device after a one-time download."
+            : "Burpo Instant needs no download. Other models run on your device after a one-time download."}{" "}
+          Burpo can make mistakes.
+        </p>
       </div>
     </div>
     {active && (
