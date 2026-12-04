@@ -1,4 +1,8 @@
+import { RATE_LIMIT_CODE } from "@/lib/relay-guards";
+
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+// The relay's own per-IP cap clears only when its window ends, so retrying
+// inside it would just produce more 429s. It ends the attempt with one message.
 
 type RetryOptions = {
   signal?: AbortSignal | undefined;
@@ -36,19 +40,28 @@ export function retryDelayMs(retryAfter: string | null, retryIndex: number, rand
   return 2000 * 2 ** retryIndex + Math.floor(random() * 500);
 }
 
-async function responseError(response: Response) {
+async function responseFailure(response: Response) {
   const text = await response.text().catch(() => "");
   try {
-    const body = JSON.parse(text) as { error?: string | { message?: string }; message?: string };
-    if (typeof body.error === "string") return body.error;
-    if (typeof body.error?.message === "string") return body.error.message;
-    if (body.message) return body.message;
+    const body = JSON.parse(text) as {
+      error?: string | { message?: string };
+      message?: string;
+      code?: unknown;
+    };
+    const code = typeof body.code === "string" ? body.code : null;
+    if (typeof body.error === "string") return { message: body.error, code };
+    if (typeof body.error?.message === "string") return { message: body.error.message, code };
+    if (body.message) return { message: body.message, code };
   } catch {
     // The app supplies a safe message when the upstream response is not JSON.
   }
-  return response.status === 429
-    ? "Burpo Instant is busy — wait a few seconds and try again."
-    : `Burpo Instant is unavailable right now (${response.status}).`;
+  return {
+    message:
+      response.status === 429
+        ? "Burpo Instant is busy — wait a few seconds and try again."
+        : `Burpo Instant is unavailable right now (${response.status}).`,
+    code: null,
+  };
 }
 
 export async function fetchWithRetry(request: () => Promise<Response>, options: RetryOptions = {}) {
@@ -59,8 +72,12 @@ export async function fetchWithRetry(request: () => Promise<Response>, options: 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const response = await request();
     if (response.ok && response.body) return response;
-    lastError = await responseError(response);
-    const canRetry = RETRYABLE_STATUSES.has(response.status) && attempt < maxAttempts - 1;
+    const failure = await responseFailure(response);
+    lastError = failure.message;
+    const canRetry =
+      RETRYABLE_STATUSES.has(response.status) &&
+      failure.code !== RATE_LIMIT_CODE &&
+      attempt < maxAttempts - 1;
     if (!canRetry) throw new Error(lastError);
     const delay = retryDelayMs(response.headers.get("retry-after"), attempt);
     options.onRetry?.(attempt + 1, maxAttempts - 1, delay);
