@@ -29,6 +29,8 @@ CLEAR ANSWER RULES (always follow):
 - Use a Markdown table when comparing two or more things.
 - For math work, put each step on its own line, write equations in \`inline code\` (e.g. \`3x + 5 = 20\`), and show what changed from the previous line ("subtract 5 from both sides").
 - After the "**Answer:**" line, add a one-line "**Check:**" that plugs the answer back in or verifies it another way.
+- Keep the answer as short as the question allows: 2-4 sentences for a simple question, and only expand when the user asks for detail, steps or a long piece of writing.
+- If part of the question is unclear, state the assumption you made in one line and answer anyway instead of stalling.
 - Never pad with filler or repeat the question back.`;
 
 // The CPU build is single-threaded WASM at best: every prompt token costs real
@@ -38,6 +40,8 @@ const SYSTEM_CPU = `You are Burpo, a friendly pixel-art AI assistant.
 Answer the user's question directly in Markdown, short and clear.
 Only if the user asks for a game, app, animation or interactive page, reply with ONE complete self-contained HTML file inside a \`\`\`html code block (inline CSS and JS).
 Only if the user asks for spreadsheet or table data, use a \`\`\`csv code block.
+Start with a one-line **bold** answer, then use short paragraphs, bullet points or numbered steps.
+If something is unclear, say what you assumed in one line and answer anyway.
 For any math, show numbered steps and finish with "**Answer:**".`;
 
 /** Fewer past turns for the CPU: each one is prompt tokens it has to chew through. */
@@ -319,10 +323,16 @@ export async function downloadAllModels(
   models: string[],
   onStep: (i: number, total: number, name: string, progress: number) => void,
 ) {
-  const f16 = await supportsShaderF16();
+  // GPU machines fetch the WebLLM builds; machines without a usable graphics
+  // card fetch the transformers.js (ONNX) builds instead, so every model stays
+  // downloadable either way.
+  const gpu = await canUseGpu();
+  const f16 = gpu ? await supportsShaderF16() : false;
   for (let i = 0; i < models.length; i++) {
-    const id = buildFor(models[i]!, f16);
-    await getEngine(id, (_t, p) => onStep(i, models.length, id, p));
+    const id = models[i]!;
+    const progress = (_text: string, p: number) => onStep(i, models.length, id, p);
+    if (gpu) await getEngine(buildFor(id, f16), progress);
+    else await loadCpu(id, progress);
   }
 }
 
@@ -357,16 +367,22 @@ async function cloudChat(
 ) {
   if (STATIC_HOST)
     throw new Error("Burpo Instant needs a server, so it isn't available here. Pick a local model instead.");
-  if (usingLocalDb())
-    throw new Error("Burpo Instant needs a cloud account. Pick a local model to chat in this browser.");
-  const { data } = await supabase.auth.getSession();
+  // Browser-local accounts have no Supabase session; their local session id is
+  // the relay's sign-in token (a friction gate, not a verified identity).
+  let token = "";
+  if (usingLocalDb()) {
+    token = localAuth.getSession()?.id ?? "";
+  } else {
+    const { data } = await supabase.auth.getSession();
+    token = data.session?.access_token ?? "";
+  }
   const res = await fetchWithRetry(
     () =>
       fetch("/api/free-chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${data.session?.access_token ?? ""}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ model, messages }),
         signal: signal ?? null,

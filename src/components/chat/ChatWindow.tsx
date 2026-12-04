@@ -11,7 +11,7 @@ import { Attachment, AttachmentPreview, AttachmentRemove, Attachments } from "@/
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { dbThreads, usingLocalDb } from "@/lib/db";
+import { dbThreads } from "@/lib/db";
 import { MODELS, PICKER_MODELS, STATIC_HOST } from "@/lib/models";
 import {
   Conversation,
@@ -282,8 +282,8 @@ export function ChatWindow({
     if ((!t && !files.length) || busy) return;
     setInput("");
     stopSpeaking();
-    if (modelRef.current.startsWith("cloud/") && (usingLocalDb() || STATIC_HOST)) {
-      toast.error("Burpo Instant needs a cloud account. Pick a local model to chat in this browser.");
+    if (modelRef.current.startsWith("cloud/") && STATIC_HOST) {
+      toast.error("Burpo Instant needs a server, so it isn't available in this offline build. Pick a local model instead.");
       return;
     }
     const { fileParts, extra } = await prepareFiles(files);

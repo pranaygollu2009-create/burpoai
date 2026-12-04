@@ -101,7 +101,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The pre-paint theme script adds class/style on <html> before React
+    // hydrates, so these attributes intentionally differ from the server markup.
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Applies the saved theme before first paint so there is no light flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

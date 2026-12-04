@@ -75,6 +75,17 @@ function openDb(): Promise<IDBDatabase> {
       reject(new Error("This browser can't store chats locally (IndexedDB is unavailable)."));
       return;
     }
+    // A wedged store (a pending delete/upgrade from another tab) never fires
+    // any event at all, which used to leave the app on "Loading…" forever.
+    const timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            "The browser's local chat storage isn't responding. Close Burpo's other tabs, then reload.",
+          ),
+        ),
+      10000,
+    );
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -89,12 +100,20 @@ function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Couldn't open the local chat database."));
+    request.onsuccess = () => {
+      clearTimeout(timer);
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      clearTimeout(timer);
+      reject(request.error ?? new Error("Couldn't open the local chat database."));
+    };
     // An older tab still holding a previous schema version would otherwise hang
     // the open forever, leaving the app stuck on its loading state.
-    request.onblocked = () =>
+    request.onblocked = () => {
+      clearTimeout(timer);
       reject(new Error("Close Burpo's other tabs to finish updating local storage, then reload."));
+    };
   }).catch((e) => {
     dbPromise = null;
     throw e;

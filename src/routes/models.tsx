@@ -3,8 +3,9 @@ import { ArrowLeft, Brain, Code2, Cpu, Download, Monitor, Scale, ShieldCheck, Sp
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { canUseGpu, retryGpu } from "@/lib/local-ai";
-import { savedModels } from "@/lib/model-store";
+import { canUseGpu, downloadAllModels, retryGpu } from "@/lib/local-ai";
+import { markModelSaved, savedModels } from "@/lib/model-store";
+import { toast } from "sonner";
 import { MODELS } from "@/lib/models";
 import burpo from "@/assets/burpo.png";
 
@@ -76,6 +77,27 @@ function DeviceNote() {
 function ModelComparisonPage() {
   const { user } = useAuth();
   const saved = new Set(savedModels(user?.id ?? null));
+  const [downloadStep, setDownloadStep] = useState<string | null>(null);
+
+  async function downloadAll() {
+    const local = MODELS.filter((m) => !m.cloud);
+    setDownloadStep(`Preparing ${local.length} models…`);
+    try {
+      await downloadAllModels(
+        local.map((m) => m.id),
+        (i, total, name, progress) => {
+          const label = MODELS.find((m) => m.id === name)?.name ?? name;
+          setDownloadStep(`Model ${i + 1}/${total}: ${label} — ${Math.round(progress * 100)}%`);
+        },
+      );
+      local.forEach((m) => markModelSaved(user?.id ?? null, m.id));
+      toast.success("All five models are downloaded — they open from this device next time.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "The download stopped. Try again.");
+    } finally {
+      setDownloadStep(null);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -147,6 +169,13 @@ function ModelComparisonPage() {
           <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">Burpo Instant needs no model download, but uses an outside service and may be busy. The five models above run on your device: they use your graphics card through WebGPU where it works, and otherwise switch to a slower CPU version that needs no graphics card at all. Local model processing stays on your device; ordinary chats are still saved to your account. Use Private chat to avoid saving chat history.</p>
           <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">Each model downloads once and stays saved on this device for your account, so it opens from storage next time instead of downloading again. Models already fetched are marked <span className="font-pixel text-primary">saved</span> above.</p>
           <p className="mt-4 text-sm leading-7">Choose the matching name in the chat’s model picker. For math, check the final answer; for code, run and test it. Don’t rely on any of these models for medical, legal or financial decisions.</p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Button onClick={downloadAll} disabled={downloadStep !== null} className="gap-2">
+              <Download className="size-4" />
+              {downloadStep ? "Downloading…" : "Download all five models"}
+            </Button>
+            {downloadStep && <span className="text-xs text-muted-foreground">{downloadStep}</span>}
+          </div>
         </section>
       </main>
     </div>

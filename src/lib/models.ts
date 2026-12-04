@@ -70,8 +70,10 @@ export const DEFAULT_MODEL = "cloud/openai";
 export const LOCAL_DEFAULT_MODEL =
   MODELS.find((m) => !m.cloud)?.id ?? "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 
-export function defaultModelFor(localMode: boolean): string {
-  return localMode || STATIC_HOST ? LOCAL_DEFAULT_MODEL : DEFAULT_MODEL;
+export function defaultModelFor(_localMode?: boolean): string {
+  // Burpo Instant works whenever there is a server to relay it (including the
+  // browser-local account mode); only the static build has no server at all.
+  return STATIC_HOST ? LOCAL_DEFAULT_MODEL : DEFAULT_MODEL;
 }
 
 /** What the picker offers here: no hosted model where there is no server for it. */
